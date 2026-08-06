@@ -308,3 +308,5 @@ if (require.main === module) {
 }
 
 module.exports = seedDatabase;
+module.exports.seedDatabase = seedDatabase;
+module.exports.sampleProperties = sampleProperties;

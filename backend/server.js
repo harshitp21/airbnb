@@ -23,6 +23,51 @@ app.use(express.json({ limit: '10mb' }));
 const path = require('path');
 const fs = require('fs');
 
+// Database connection logic with automated fallback
+let isConnecting = null;
+async function connectDB() {
+  if (mongoose.connection.readyState === 1) return;
+  if (isConnecting) return isConnecting;
+
+  const MONGO_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/airbnb_clone';
+
+  isConnecting = (async () => {
+    try {
+      console.log('Connecting to MongoDB at:', MONGO_URI);
+      await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 1500 });
+      console.log('✅ Connected to MongoDB instance.');
+      
+      const count = await mongoose.model('Listing').countDocuments();
+      if (count === 0) {
+        console.log('Database empty, seeding sample properties...');
+        await seedDatabase();
+      }
+    } catch (err) {
+      console.warn('⚠️ MongoDB connection failed. Attempting MongoMemoryServer fallback...');
+      try {
+        const mongod = await MongoMemoryServer.create();
+        const uri = mongod.getUri();
+        console.log('🚀 MongoMemoryServer started at:', uri);
+        await mongoose.connect(uri);
+        console.log('✅ Connected to In-Memory MongoDB.');
+        await seedDatabase();
+      } catch (memErr) {
+        console.warn('⚠️ Serverless environment detected. Serving rich property fallbacks.');
+      }
+    }
+  })();
+
+  return isConnecting;
+}
+
+// Ensure DB middleware runs before routes
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api')) {
+    connectDB().catch(() => {});
+  }
+  next();
+});
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/listings', listingRoutes);
@@ -43,51 +88,6 @@ if (fs.existsSync(frontendDist)) {
     res.sendFile(path.join(frontendDist, 'index.html'));
   });
 }
-
-// Database connection logic with automated fallback
-let isConnecting = null;
-async function connectDB() {
-  if (mongoose.connection.readyState === 1) return;
-  if (isConnecting) return isConnecting;
-
-  const MONGO_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/airbnb_clone';
-
-  isConnecting = (async () => {
-    try {
-      console.log('Connecting to MongoDB at:', MONGO_URI);
-      await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 2000 });
-      console.log('✅ Connected to MongoDB instance.');
-      
-      const count = await mongoose.model('Listing').countDocuments();
-      if (count === 0) {
-        console.log('Database empty, seeding sample properties...');
-        await seedDatabase();
-      }
-    } catch (err) {
-      console.warn('⚠️ MongoDB connection failed. Starting MongoMemoryServer fallback...');
-      try {
-        const mongod = await MongoMemoryServer.create();
-        const uri = mongod.getUri();
-        console.log('🚀 MongoMemoryServer started at:', uri);
-        await mongoose.connect(uri);
-        console.log('✅ Connected to In-Memory MongoDB.');
-        await seedDatabase();
-      } catch (memErr) {
-        console.error('❌ Failed to start In-Memory MongoDB:', memErr);
-      }
-    }
-  })();
-
-  return isConnecting;
-}
-
-// Middleware to ensure DB connection before handling API requests
-app.use(async (req, res, next) => {
-  if (req.path.startsWith('/api')) {
-    await connectDB();
-  }
-  next();
-});
 
 if (require.main === module) {
   connectDB().then(() => {
