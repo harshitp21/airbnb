@@ -2,6 +2,7 @@
   "name": "airbnb-clone-frontend",
   "private": true,
   "version": "1.0.0",
+  "description": "Frontend for Airbnb Clone Web Application",
   "type": "module",
   "scripts": {
     "dev": "vite",
