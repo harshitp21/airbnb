@@ -2,7 +2,14 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+let MongoMemoryServer = null;
+if (!process.env.VERCEL) {
+  try {
+    MongoMemoryServer = require('mongodb-memory-server').MongoMemoryServer;
+  } catch (e) {
+    console.warn('MongoMemoryServer optional load skipped');
+  }
+}
 
 const authRoutes = require('./routes/auth');
 const listingRoutes = require('./routes/listings');
@@ -43,15 +50,19 @@ async function connectDB() {
         await seedDatabase();
       }
     } catch (err) {
-      console.warn('⚠️ MongoDB connection failed. Attempting MongoMemoryServer fallback...');
-      try {
-        const mongod = await MongoMemoryServer.create();
-        const uri = mongod.getUri();
-        console.log('🚀 MongoMemoryServer started at:', uri);
-        await mongoose.connect(uri);
-        console.log('✅ Connected to In-Memory MongoDB.');
-        await seedDatabase();
-      } catch (memErr) {
+      if (MongoMemoryServer) {
+        console.warn('⚠️ MongoDB connection failed. Attempting MongoMemoryServer fallback...');
+        try {
+          const mongod = await MongoMemoryServer.create();
+          const uri = mongod.getUri();
+          console.log('🚀 MongoMemoryServer started at:', uri);
+          await mongoose.connect(uri);
+          console.log('✅ Connected to In-Memory MongoDB.');
+          await seedDatabase();
+        } catch (memErr) {
+          console.warn('⚠️ Serverless environment detected. Serving rich property fallbacks.');
+        }
+      } else {
         console.warn('⚠️ Serverless environment detected. Serving rich property fallbacks.');
       }
     }
