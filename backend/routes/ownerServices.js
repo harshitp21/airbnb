@@ -1,12 +1,21 @@
 const express = require('express');
 const Listing = require('../models/Listing');
 const Booking = require('../models/Booking');
+const OwnerServiceRequest = require('../models/OwnerServiceRequest');
 const { authMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Mock store for owner service dispatch requests
-const ownerServiceRequests = [];
+const formatServiceRequest = (doc) => ({
+  id: doc.referenceId,
+  ownerId: doc.ownerId,
+  listingId: doc.listingId,
+  serviceType: doc.serviceType,
+  date: doc.date,
+  notes: doc.notes,
+  status: doc.status,
+  createdAt: doc.createdAt,
+});
 
 // Request Owner Service (Housekeeping, Chef, Butler, Maintenance, Security)
 router.post('/request', authMiddleware, async (req, res) => {
@@ -17,22 +26,19 @@ router.post('/request', authMiddleware, async (req, res) => {
       return res.status(400).json({ message: 'Service type and date are required.' });
     }
 
-    const serviceRecord = {
-      id: 'SRV-' + Date.now(),
+    const serviceRecord = await OwnerServiceRequest.create({
+      referenceId: 'SRV-' + Date.now(),
       ownerId: req.user.id,
       listingId: listingId || null,
-      serviceType, // 'Private Chef', 'Butler Service', 'Housekeeping & Deep Clean', 'Pool Maintenance', 'Security Guard', 'Chauffeur'
+      serviceType,
       date,
       notes: notes || '',
       status: 'Confirmed & Dispatched',
-      createdAt: new Date(),
-    };
-
-    ownerServiceRequests.push(serviceRecord);
+    });
 
     res.status(201).json({
       message: `${serviceType} service successfully dispatched!`,
-      service: serviceRecord,
+      service: formatServiceRequest(serviceRecord),
     });
   } catch (error) {
     res.status(500).json({ message: 'Error requesting owner service', error: error.message });
@@ -42,8 +48,9 @@ router.post('/request', authMiddleware, async (req, res) => {
 // GET owner service request history
 router.get('/my-requests', authMiddleware, async (req, res) => {
   try {
-    const requests = ownerServiceRequests.filter((r) => r.ownerId === req.user.id);
-    res.json(requests);
+    const requests = await OwnerServiceRequest.find({ ownerId: req.user.id })
+      .sort({ createdAt: -1 });
+    res.json(requests.map(formatServiceRequest));
   } catch (error) {
     res.status(500).json({ message: 'Error fetching service requests', error: error.message });
   }
