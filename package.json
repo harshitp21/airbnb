@@ -1,0 +1,16 @@
+{
+  "name": "airbnb-clone-fullstack",
+  "version": "1.0.0",
+  "description": "Full-Stack Airbnb Clone built with React, Node.js, Express, MongoDB, and JWT",
+  "main": "backend/server.js",
+  "scripts": {
+    "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install",
+    "seed": "cd backend && node seed.js",
+    "server": "cd backend && npm start",
+    "client": "cd frontend && npm run dev",
+    "dev": "concurrently \"npm run server\" \"npm run client\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

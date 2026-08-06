@@ -1,0 +1,68 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const dotenv = require('dotenv');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+
+const authRoutes = require('./routes/auth');
+const listingRoutes = require('./routes/listings');
+const bookingRoutes = require('./routes/bookings');
+const reviewRoutes = require('./routes/reviews');
+const ownerServicesRoutes = require('./routes/ownerServices');
+const seedDatabase = require('./seed');
+
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+// Middleware
+app.use(cors({ origin: true, credentials: true }));
+app.use(express.json({ limit: '10mb' }));
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/listings', listingRoutes);
+app.use('/api/bookings', bookingRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/owner-services', ownerServicesRoutes);
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'OK', message: 'Airbnb Backend API is healthy & running!' });
+});
+
+// Database connection logic with automated fallback
+async function connectDB() {
+  const MONGO_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/airbnb_clone';
+
+  try {
+    console.log('Connecting to MongoDB at:', MONGO_URI);
+    await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 2000 });
+    console.log('✅ Connected to local MongoDB instance.');
+    
+    // Check if database is empty, seed if necessary
+    const count = await mongoose.model('Listing').countDocuments();
+    if (count === 0) {
+      console.log('Database empty, seeding sample properties...');
+      await seedDatabase();
+    }
+  } catch (err) {
+    console.warn('⚠️ Local MongoDB connection failed or timed out. Starting MongoMemoryServer fallback...');
+    try {
+      const mongod = await MongoMemoryServer.create();
+      const uri = mongod.getUri();
+      console.log('🚀 MongoMemoryServer started at:', uri);
+      await mongoose.connect(uri);
+      console.log('✅ Connected to In-Memory MongoDB.');
+      await seedDatabase();
+    } catch (memErr) {
+      console.error('❌ Failed to start In-Memory MongoDB:', memErr);
+    }
+  }
+}
+
+connectDB().then(() => {
+  app.listen(PORT, () => {
+    console.log(`🌐 Server running on http://localhost:${PORT}`);
+  });
+});
