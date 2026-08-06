@@ -4,7 +4,7 @@
   "description": "Full-Stack Airbnb Clone built with React, Node.js, Express, MongoDB, and JWT",
   "main": "backend/server.js",
   "scripts": {
-    "build": "npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build",
+    "build": "cd frontend && npm install && npm run build",
     "start": "node backend/server.js",
     "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install",
     "seed": "node backend/seed.js",
@@ -13,7 +13,23 @@
     "dev": "concurrently \"node backend/server.js\" \"node frontend/node_modules/vite/bin/vite.js\"",
     "streamlit": "cd streamlit && pip install -r requirements.txt && python -m streamlit run app.py"
   },
+  "dependencies": {
+    "axios": "^1.6.8",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "date-fns": "^3.3.1",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "lucide-react": "^0.344.0",
+    "mongoose": "^8.2.1",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.22.3"
+  },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "@vitejs/plugin-react": "^4.2.1",
+    "concurrently": "^8.2.2",
+    "vite": "^5.1.4"
   }
 }
