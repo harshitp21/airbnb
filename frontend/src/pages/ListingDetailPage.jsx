@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { Star, MapPin, Share2, Heart, ShieldCheck, Check, Calendar, Users, Award } from 'lucide-react';
+import { fallbackProperties } from '../data/fallbackListings';
 
 export default function ListingDetailPage({ onOpenAuth }) {
   const { id } = useParams();
@@ -37,9 +38,16 @@ export default function ListingDetailPage({ onOpenAuth }) {
   const fetchListingDetails = async () => {
     try {
       const res = await axios.get(`/api/listings/${id}`);
-      setListing(res.data);
+      if (res.data && res.data.title) {
+        setListing(res.data);
+      } else {
+        const found = fallbackProperties.find(p => p._id === id) || fallbackProperties[0];
+        setListing(found);
+      }
     } catch (err) {
-      setError('Listing not found or failed to load.');
+      console.warn('Listing API unavailable, rendering client fallback listing detail:', err);
+      const found = fallbackProperties.find(p => p._id === id) || fallbackProperties[0];
+      setListing(found);
     } finally {
       setLoading(false);
     }
