@@ -62,20 +62,27 @@ async function connectDB() {
 
 // Ensure DB middleware runs before routes
 app.use((req, res, next) => {
-  if (req.path.startsWith('/api')) {
-    connectDB().catch(() => {});
-  }
+  connectDB().catch(() => {});
   next();
 });
 
-// Routes
+// Dual-register routes under /api and root paths for Vercel serverless compatibility
 app.use('/api/auth', authRoutes);
-app.use('/api/listings', listingRoutes);
-app.use('/api/bookings', bookingRoutes);
-app.use('/api/reviews', reviewRoutes);
-app.use('/api/owner-services', ownerServicesRoutes);
+app.use('/auth', authRoutes);
 
-app.get('/api/health', (req, res) => {
+app.use('/api/listings', listingRoutes);
+app.use('/listings', listingRoutes);
+
+app.use('/api/bookings', bookingRoutes);
+app.use('/bookings', bookingRoutes);
+
+app.use('/api/reviews', reviewRoutes);
+app.use('/reviews', reviewRoutes);
+
+app.use('/api/owner-services', ownerServicesRoutes);
+app.use('/owner-services', ownerServicesRoutes);
+
+app.get(['/api/health', '/health'], (req, res) => {
   res.json({ status: 'OK', message: 'Airbnb Backend API is healthy & running!' });
 });
 
