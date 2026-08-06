@@ -45,37 +45,56 @@ if (fs.existsSync(frontendDist)) {
 }
 
 // Database connection logic with automated fallback
+let isConnecting = null;
 async function connectDB() {
+  if (mongoose.connection.readyState === 1) return;
+  if (isConnecting) return isConnecting;
+
   const MONGO_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/airbnb_clone';
 
-  try {
-    console.log('Connecting to MongoDB at:', MONGO_URI);
-    await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 2000 });
-    console.log('✅ Connected to local MongoDB instance.');
-    
-    // Check if database is empty, seed if necessary
-    const count = await mongoose.model('Listing').countDocuments();
-    if (count === 0) {
-      console.log('Database empty, seeding sample properties...');
-      await seedDatabase();
-    }
-  } catch (err) {
-    console.warn('⚠️ Local MongoDB connection failed or timed out. Starting MongoMemoryServer fallback...');
+  isConnecting = (async () => {
     try {
-      const mongod = await MongoMemoryServer.create();
-      const uri = mongod.getUri();
-      console.log('🚀 MongoMemoryServer started at:', uri);
-      await mongoose.connect(uri);
-      console.log('✅ Connected to In-Memory MongoDB.');
-      await seedDatabase();
-    } catch (memErr) {
-      console.error('❌ Failed to start In-Memory MongoDB:', memErr);
+      console.log('Connecting to MongoDB at:', MONGO_URI);
+      await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 2000 });
+      console.log('✅ Connected to MongoDB instance.');
+      
+      const count = await mongoose.model('Listing').countDocuments();
+      if (count === 0) {
+        console.log('Database empty, seeding sample properties...');
+        await seedDatabase();
+      }
+    } catch (err) {
+      console.warn('⚠️ MongoDB connection failed. Starting MongoMemoryServer fallback...');
+      try {
+        const mongod = await MongoMemoryServer.create();
+        const uri = mongod.getUri();
+        console.log('🚀 MongoMemoryServer started at:', uri);
+        await mongoose.connect(uri);
+        console.log('✅ Connected to In-Memory MongoDB.');
+        await seedDatabase();
+      } catch (memErr) {
+        console.error('❌ Failed to start In-Memory MongoDB:', memErr);
+      }
     }
-  }
+  })();
+
+  return isConnecting;
 }
 
-connectDB().then(() => {
-  app.listen(PORT, () => {
-    console.log(`🌐 Server running on http://localhost:${PORT}`);
-  });
+// Middleware to ensure DB connection before handling API requests
+app.use(async (req, res, next) => {
+  if (req.path.startsWith('/api')) {
+    await connectDB();
+  }
+  next();
 });
+
+if (require.main === module) {
+  connectDB().then(() => {
+    app.listen(PORT, () => {
+      console.log(`🌐 Server running on http://localhost:${PORT}`);
+    });
+  });
+}
+
+module.exports = app;
